@@ -891,13 +891,15 @@ static int selectall(int n)
 {
 	int autosel = !ptab->cfg.mansel;
 
+	if (ndents == 0)
+		return GO_NONE;
 	for (int i = 0; i < ndents; ++i) {
 		if (!(pdents[i].flag & E_SELECTED))
 			appendselection(&pdents[i]);
 		else if (n == -1)
 			removeselection(&pdents[i]);
 	}
-	if (n == -1 && autosel && ndents > 0)
+	if (n == -1 && autosel)
 		removeselection(&pdents[cursel]);
 	return GO_REDRAW;
 }
