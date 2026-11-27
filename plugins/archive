@@ -161,16 +161,12 @@ create_archive()
 	tr '\n\0' '\035\n' <"$sffpipe" >"$tsel"
 	[ ! -s "$tsel" ] && exit 0
 
-	while true; do
-		printf "\nArchive name (include extension): "; read -r _name
-		[ -z "$_name" ] && exit 0
-		if [ -e "$_name" ]; then
-			printf "'%s' exists. Overwrite? (y/n) [n]: " "$_name"; read -r _x
-			case "$_x" in [yY]) break;; esac
-		else
-			break
-		fi
-	done
+	printf "\nArchive name (include extension): "; read -r _name
+	[ -z "$_name" ] && exit 0
+	if [ -e "$_name" ]; then
+		printf "'%s' exists. Overwrite? (y/n) [n]: " "$_name"; read -r _x
+		case "$_x" in [yY]) :;; *) exit 0;; esac
+	fi
 
 	_pwd=$(printf '%s' "$(pwd)" | tr '\n' '\035' | sed -e 's/[^^]/[&]/g' -e 's/\^/\\^/g')
 	if [ "$(sed "/^$_pwd\//d" "$tsel")" ]; then
