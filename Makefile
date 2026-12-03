@@ -57,7 +57,7 @@ clean:
 
 dist: clean
 	mkdir -p sff
-	cp -af CHANGELOG.md README.md LICENSE Makefile config.h plugins sff.1 ${SRC} ${EXTFNNAME} sff/
+	cp -af CHANGELOG.md README.md LICENSE Makefile config.h termbox2.h plugins sff.1 ${SRC} ${EXTFNNAME} sff/
 	tar -caf sff.tar.gz sff
 	rm -rf sff
 
