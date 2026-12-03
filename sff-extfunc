@@ -365,7 +365,6 @@ sff_exec()
 {
 	sffpipe_get_sel || return 1
 	tr '\n\0' '\035\n' <"$sffpipe" >"$tsel"
-	[ ! -s "$tsel" ] && exit 0
 
 	_cmd=$1
 	set --
