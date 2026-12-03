@@ -12,7 +12,7 @@ INCS =
 LIBS = -pthread
 
 # flags
-CPPFLAGS = -D_GNU_SOURCE
+CPPFLAGS =
 CFLAGS   = -std=c11 -O2 -Wall -Wextra -fstack-protector-strong -pthread ${INCS} ${CPPFLAGS}
 LDFLAGS  = ${LIBS}
 STATIC_LDFLAGS = -static ${LIBS}
