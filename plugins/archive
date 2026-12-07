@@ -51,27 +51,20 @@ if [ "$2" ]; then
 	tbuf1=$(mktemp -u "${tmpdir}/sff-tbuf1-XXXXXX")
 fi
 
-sffpipe_refresh()
+sffpipe_write()
 {
-	[ -p "$sffpipe" ] && printf "*%s" "$1" >"$sffpipe"
+	[ -p "$sffpipe" ] || { printf "\n%s: invalid FIFO file\n" "$sffpipe"; return 1; }
+	( trap '' PIPE; printf "%s" "$1" >"$sffpipe" )
 }
 
-sffpipe_sel_file()
-{
-	[ -p "$sffpipe" ] && printf "@%s" "$1" >"$sffpipe"
-}
-
-sffpipe_get_sel()
-{
-	[ -p "$sffpipe" ] && printf "%s" "$$" >"$sffpipe" \
-	|| { printf "\n%s: invalid FIFO file\n" "$sffpipe"; exit 1; }
-}
+sffpipe_get_sel()   { sffpipe_write "$$"; }
+sffpipe_clear_sel() { sffpipe_write "."; }
+sffpipe_refresh()   { sffpipe_write "*$1"; }
+sffpipe_sel_file()  { sffpipe_write "@$1"; }
 
 sff_cleanup()
 {
-	_ecode=$?
 	[ "$tsel" ] && rm -f "$tsel" "$tbuf1"
-	[ "$_ecode" -gt 0 ] && { printf "Press Enter to continue "; read -r _x; }
 }
 trap sff_cleanup EXIT HUP INT QUIT TERM
 
@@ -157,7 +150,7 @@ extract_archive()
 
 create_archive()
 {
-	sffpipe_get_sel
+	sffpipe_get_sel || return 1
 	tr '\n\0' '\035\n' <"$sffpipe" >"$tsel"
 	[ ! -s "$tsel" ] && exit 0
 
@@ -175,7 +168,6 @@ create_archive()
 		sed "s|^$_pwd/||" "$tsel" | tr '\n\035' '\0\n' >"$tbuf1"
 	fi
 	rm -f "$_name"
-	sffpipe_sel_file "$_name"
 
 	printf "Creating $_name\n"
 	case "$(printf "%s" "$_name" | tr 'A-Z' 'a-z')" in
@@ -185,7 +177,8 @@ create_archive()
 	*.xz) xargs -0 xz -fk -- <"$tbuf1";;
 	*?.zip|*?.7z) LC_ALL= xargs -0 "$_7z" a -bso0 "$_name" -- <"$tbuf1";;
 	*) echo "Failed: unsupported archive format"; false;;
-	esac
+	esac || { printf "Press Enter to continue "; read -r _x; }
+	[ -e "$_name" ] && sffpipe_sel_file "$_name"
 }
 
 case "$2" in
