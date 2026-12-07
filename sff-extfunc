@@ -61,31 +61,17 @@ undottl=360
 
 # === sff extension functions ===
 
-sffpipe_clear_sel()
+sffpipe_write()
 {
-	[ -p "$sffpipe" ] && printf "." >"$sffpipe"
+	[ -p "$sffpipe" ] || { printf "\n%s: invalid FIFO file\n" "$sffpipe"; return 1; }
+	( trap '' PIPE; printf "%s" "$1" >"$sffpipe" )
 }
 
-sffpipe_refresh()
-{
-	[ -p "$sffpipe" ] && printf "*%s" "$1" >"$sffpipe"
-}
-
-sffpipe_sel_file()
-{
-	[ -p "$sffpipe" ] && printf "@%s" "$1" >"$sffpipe"
-}
-
-sffpipe_enter_dir()
-{
-	[ -p "$sffpipe" ] && printf ">%s" "$1" >"$sffpipe"
-}
-
-sffpipe_get_sel()
-{
-	[ -p "$sffpipe" ] && printf "%s" "$$" >"$sffpipe" \
-	|| { printf "\n%s: invalid FIFO file\n" "$sffpipe"; return 1; }
-}
+sffpipe_get_sel()   { sffpipe_write "$$"; }
+sffpipe_clear_sel() { sffpipe_write "."; }
+sffpipe_refresh()   { sffpipe_write "*$1"; }
+sffpipe_sel_file()  { sffpipe_write "@$1"; }
+sffpipe_enter_dir() { sffpipe_write ">$1"; }
 
 sff_cleanup()
 {
