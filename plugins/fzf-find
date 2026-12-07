@@ -10,14 +10,9 @@
 
 sffpipe=$1
 
-sffpipe_enter_dir()
-{
-	[ -p "$sffpipe" ] && printf ">%s" "$1" >"$sffpipe"
-}
-
 if ! fzf --version >/dev/null; then
 	printf "Press Enter to continue "; read -r _x
 	exit 0
 fi
 _path=$(fzf)
-[ "$_path" ] && sffpipe_enter_dir "$(pwd)/$_path"
+[ "$_path" ] && [ -p "$sffpipe" ] && printf ">%s" "$(pwd)/$_path" >"$sffpipe"
