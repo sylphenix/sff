@@ -54,7 +54,6 @@ EDITOR=${EDITOR:-vi}
 export LC_ALL=C
 unset LESS
 cwd=$(pwd)
-lmax=24
 cbufttl=30
 undottl=360
 : | xargs -r >/dev/null 2>&1 && _r='-r' || _r=''
@@ -104,9 +103,9 @@ sff_new()
 
 		sed 's|/.*$||' "$tbuf1" | sort -u >"$tbuf2"
 		_exf=$(tr '\n' '\0' <"$tbuf2" \
-			| xargs -0 sh -c 'for f; do [ -e "$f" ] && printf "%s\n" "$f"; done' _ | head -n $lmax)
+			| xargs -0 sh -c 'for f; do [ -e "$f" ] && printf "%s\n" "$f"; done' _)
 		if [ "$_exf" ]; then
-			printf "\n%s\n... file(s) exist\n(b)ack / (c)ancel [b]: " "$_exf"; read -r _x
+			printf "\n%s\nfile(s) exist\n(b)ack / (c)ancel [b]: " "$_exf"; read -r _x
 			case "$_x" in [cC]) exit 0;; *) continue;; esac
 		fi
 		break
@@ -196,10 +195,10 @@ sff_do_paste()
 {
 	_cks=$(cksum "$exbuf1")
 	_exf=$({ [ "$1" = 'move' ] && tr '\n\0' '\035\n' <"$exbuf2" | sed 'n;d' | tr '\n\035' '\0\n' || cat "$exbuf2"; } \
-		| xargs -0 sh -c 'for f; do [ -e "$f" ] && printf "%s\n" "$f"; done' _ | head -n $lmax)
+		| xargs -0 sh -c 'for f; do [ -e "$f" ] && printf "%s\n" "$f"; done' _)
 	_x='o'
 	if [ "$_exf" ]; then
-		printf "\n%s\n... file(s) exist\n" "$_exf"
+		printf "\n%s\nfile(s) exist\n" "$_exf"
 		printf "(s)kip all / (i)nteractive / (o)verwrite all / (c)ancel [c]: "; read -r _x
 		case "$_x" in [sSiIoO]) :;; *) exit 0;; esac
 	fi
@@ -248,15 +247,15 @@ sff_rename()
 		| sed -e '/^\(.*\)\1$/d' -e '/^/d' -e '/\/$/d' >"$tbuf2"
 		[ ! -s "$tbuf2" ] && exit 0
 
-		_dupn=$(cut -d '' -f 2 "$tbuf2" | sort | uniq -d | head -n $lmax)
+		_dupn=$(cut -d '' -f 2 "$tbuf2" | sort | uniq -d)
 		if [ "$_dupn" ]; then
-			printf "\n%s\n... duplicate name(s)\n(b)ack / (c)ancel [b]: " "$_dupn"; read -r _x
+			printf "\n%s\nduplicate name(s)\n(b)ack / (c)ancel [b]: " "$_dupn"; read -r _x
 			case "$_x" in [cC]) exit 0;; *) continue;; esac
 		fi
 		_exf=$(cut -d '' -f 2 "$tbuf2" | tr '\n\035' '\0\n' \
-			| xargs -0 sh -c 'for f; do [ -e "$f" ] && printf "%s\n" "$f"; done' _ | head -n $lmax)
+			| xargs -0 sh -c 'for f; do [ -e "$f" ] && printf "%s\n" "$f"; done' _)
 		if [ "$_exf" ]; then
-			printf "\n%s\n... file(s) exist\n(b)ack / (c)ancel [b]: " "$_exf"; read -r _x
+			printf "\n%s\nfile(s) exist\n(b)ack / (c)ancel [b]: " "$_exf"; read -r _x
 			case "$_x" in [cC]) exit 0;; *) continue;; esac
 		fi
 		break
@@ -337,8 +336,8 @@ sff_delete()
 
 	_lines=$(wc -l <"$tsel")
 	echo ""
-	head -n $lmax "$tsel"
-	[ "$_lines" -gt $lmax ] && echo "..."
+	head -n 32 "$tsel"
+	[ "$_lines" -gt 32 ] && echo "..."
 	printf "Permanently delete %d file(s)? (y/n) [n]: " "$_lines"; read -r _x
 	case "$_x" in [yY]) :;; *) exit 0;; esac
 	sffpipe_refresh 'c'
