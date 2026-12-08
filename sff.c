@@ -1572,20 +1572,20 @@ static int writeselection(int fd)
 	return (errline == 0) ? TRUE : FALSE;
 }
 
-static ssize_t readpipedata(int fd, char *buf, ssize_t count)
+static ssize_t readpipe(int fd, char *buf, ssize_t count)
 {
 	static ssize_t fblen = 0;
-	ssize_t len = 0, rlen = 0;
+	ssize_t len = 0, rlen = -1;
 
 	if (!pfindbuf)
 		fblen = 0;
 
-	do {
+	while (rlen != 0 && len < count) {
 		if (buf == pfindbuf && len >= fblen - 1) {
 			char *p = realloc(pfindbuf, fblen += NAME_INCR);
 			if (!p && seterrnum(__LINE__, errno)) {
 				fblen -= NAME_INCR;
-				return -1;
+				break;
 			}
 			buf = pfindbuf = p;
 		}
@@ -1593,31 +1593,27 @@ static ssize_t readpipedata(int fd, char *buf, ssize_t count)
 			len += rlen;
 		if (rlen == -1 && errno != EINTR && seterrnum(__LINE__, errno))
 			break;
-	} while (rlen != 0 && len < count);
-
+	}
 	if (buf == pfindbuf && pfindbuf)
 		pfindend = pfindbuf + len;
-	buf[len] = '\0';
+	if (buf)
+		buf[len] = '\0';
 	return len;
 }
 
 static int handlepipedata(int fd, int n)
 {
-	if (n == 0 && read(fd, &n, 1) == -1 && seterrnum(__LINE__, errno))
-		return GO_STATBAR;
-
 	switch (n) {
 	case '.': // clear selection
 		return clearselection(0);
 
 	case '*': // refresh
-		readpipedata(fd, gpbuf, 2);
-		if (gpbuf[0] == 'c')
+		if (readpipe(fd, gpbuf, 1) == 1)
 			clearselection(0);
 		return refreshview(0);
 
 	case '@': // select specified file
-		readpipedata(fd, gpbuf, PATH_MAX - 1);
+		readpipe(fd, gpbuf, PATH_MAX - 1);
 		memccpy(gnbuf, xbasename(gpbuf), '\0', NAME_MAX);
 		findname = gnbuf;
 		clearselection(0);
@@ -1625,45 +1621,45 @@ static int handlepipedata(int fd, int n)
 		return GO_RELOAD;
 
 	case '>': // enter specified path
-		readpipedata(fd, gpbuf, PATH_MAX - 1);
+		readpipe(fd, gpbuf, PATH_MAX - 1);
 		return newhistpath(gpbuf, FALSE);
 
 	case '?': // load search result
-		readpipedata(fd, pfindbuf, 100 * 1024 * 1024);
 		if (!inittab(ptab->hp->path, TABS_MAX))
 			return GO_STATBAR;
+		readpipe(fd, pfindbuf, 100 * 1024 * 1024);
 		switchtab(TABS_MAX);
 		return GO_RELOAD;
 
 	case '#': // set preview
-		readpipedata(fd, gpbuf, PATH_MAX - 1);
+		readpipe(fd, gpbuf, PATH_MAX - 1);
 		return setpreview(gcfg.showpvp ^ 1, gpbuf);
 	}
 	return GO_REDRAW;
 }
 
-static int readpipe(void)
+static int processpipe(void)
 {
 	pid_t gpid = 0;
-	int fd, len, ctl = GO_STATBAR;
+	int fd, ctl = GO_STATBAR;
 
 	if ((fd = open(pipepath, O_RDONLY)) != -1) { // Blocking can be interrupted by SIGCHLD (set in initsff)
-		if (read(fd, gpbuf, 1) == 1) {
-			if (isdigit(gpbuf[0]) && (len = read(fd, &gpbuf[1], 9)) != -1) {
-				gpbuf[len + 1] = '\0';
+		if (readpipe(fd, gpbuf, 1) == 1) {
+			if (isdigit(gpbuf[0]) && readpipe(fd, &gpbuf[1], 9) >= 0) {
 				gpid = (pid_t)strtol(gpbuf, NULL, 10);
 			} else
 				ctl = handlepipedata(fd, gpbuf[0]);
 		}
 		close(fd);
 
-		if (gpid > 9 && (fd = open(pipepath, O_WRONLY)) != -1) {
+		if (gpid > 1 && (fd = open(pipepath, O_WRONLY)) != -1) {
 			if (!writeselection(fd))
 				kill(gpid, SIGTERM);
 			close(fd);
 		}
-		if (gpid > 9 && (fd = open(pipepath, O_RDONLY)) != -1) {
-			ctl = handlepipedata(fd, 0);
+		if (gpid > 1 && (fd = open(pipepath, O_RDONLY)) != -1) {
+			if (readpipe(fd, gpbuf, 1) == 1)
+				ctl = handlepipedata(fd, gpbuf[0]);
 			close(fd);
 		}
 	} else if (errno != EINTR)
@@ -1687,7 +1683,7 @@ static int callextfunc(int c)
 	if (mkfifo(pipepath, 0600) == -1 && errno != EEXIST && seterrnum(__LINE__, errno))
 		return GO_STATBAR;
 
-	return spawn(extfunc, (char [2]){c, '\0'}, gcfg.runmode == 1 ? "su" : NULL, FALSE, &readpipe);
+	return spawn(extfunc, (char [2]){c, '\0'}, gcfg.runmode == 1 ? "su" : NULL, FALSE, &processpipe);
 }
 
 #ifdef __APPLE__
