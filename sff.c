@@ -1572,30 +1572,33 @@ static int writeselection(int fd)
 	return (errline == 0) ? TRUE : FALSE;
 }
 
-static void readfindresult(int fd)
+static ssize_t readpipedata(int fd, char *buf, ssize_t count)
 {
-	static size_t buflen = 0;
-	size_t len = 0;
+	static ssize_t fblen = 0;
+	ssize_t len = 0, rlen = 0;
 
 	if (!pfindbuf)
-		buflen = 0;
+		fblen = 0;
 
-	for (ssize_t rlen = 1; rlen > 0; len += rlen) {
-		if (len >= buflen) {
-			char *p = realloc(pfindbuf, buflen += NAME_INCR);
+	do {
+		if (buf == pfindbuf && len >= fblen - 1) {
+			char *p = realloc(pfindbuf, fblen += NAME_INCR);
 			if (!p && seterrnum(__LINE__, errno)) {
-				buflen -= NAME_INCR;
-				break;
+				fblen -= NAME_INCR;
+				return -1;
 			}
-			pfindbuf = p;
+			buf = pfindbuf = p;
 		}
-		if ((rlen = read(fd, pfindbuf + len, buflen - len)) == -1 && seterrnum(__LINE__, errno))
+		if ((rlen = read(fd, buf + len, (buf == pfindbuf ? fblen - 1: count) - len)) > 0)
+			len += rlen;
+		if (rlen == -1 && errno != EINTR && seterrnum(__LINE__, errno))
 			break;
-	}
-	if (pfindbuf) {
+	} while (rlen != 0 && len < count);
+
+	if (buf == pfindbuf && pfindbuf)
 		pfindend = pfindbuf + len;
-		*pfindend = '\0';
-	}
+	buf[len] = '\0';
+	return len;
 }
 
 static int handlepipedata(int fd, int n)
@@ -1608,14 +1611,13 @@ static int handlepipedata(int fd, int n)
 		return clearselection(0);
 
 	case '*': // refresh
-		if (read(fd, &n, 1) == 1)
+		readpipedata(fd, gpbuf, 2);
+		if (gpbuf[0] == 'c')
 			clearselection(0);
 		return refreshview(0);
 
 	case '@': // select specified file
-		if ((n = read(fd, gpbuf, PATH_MAX)) == -1 && seterrnum(__LINE__, errno))
-			return GO_STATBAR;
-		gpbuf[n] = '\0';
+		readpipedata(fd, gpbuf, PATH_MAX - 1);
 		memccpy(gnbuf, xbasename(gpbuf), '\0', NAME_MAX);
 		findname = gnbuf;
 		clearselection(0);
@@ -1623,22 +1625,18 @@ static int handlepipedata(int fd, int n)
 		return GO_RELOAD;
 
 	case '>': // enter specified path
-		if ((n = read(fd, gpbuf, PATH_MAX)) == -1 && seterrnum(__LINE__, errno))
-			return GO_STATBAR;
-		gpbuf[n] = '\0';
+		readpipedata(fd, gpbuf, PATH_MAX - 1);
 		return newhistpath(gpbuf, FALSE);
 
 	case '?': // load search result
-		readfindresult(fd);
+		readpipedata(fd, pfindbuf, 100 * 1024 * 1024);
 		if (!inittab(ptab->hp->path, TABS_MAX))
 			return GO_STATBAR;
 		switchtab(TABS_MAX);
 		return GO_RELOAD;
 
 	case '#': // set preview
-		if ((n = read(fd, gpbuf, PATH_MAX)) == -1 && seterrnum(__LINE__, errno))
-			return GO_STATBAR;
-		gpbuf[n] = '\0';
+		readpipedata(fd, gpbuf, PATH_MAX - 1);
 		return setpreview(gcfg.showpvp ^ 1, gpbuf);
 	}
 	return GO_REDRAW;
