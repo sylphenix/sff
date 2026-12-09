@@ -193,7 +193,7 @@ typedef struct {
 /*** Global Variables ***/
 
 static int ndents = 0, cursel = 0, lastsel = -1, curscroll = 0;
-static int markent = -1, errline = 0, errnum = 0;
+static int markent = -1, errline = 0, errnum = 0, cdok = 0;
 static int xlines, xcols, onscr, ncols, pvcols;
 static size_t namebuflen = 0;
 static time_t curtime;
@@ -593,14 +593,12 @@ static int movetoedge(int n)
 	return shiftcursor(n * ndents, 0);
 }
 
-static Histpath *inithistpath(Histpath *hp, const char *path)
+static void inithistpath(Histpath *hp, const char *path)
 {
 	const char *name = NULL;
 	struct stat sb;
 
-	if ((path[0] != '/' || lstat(path, &sb) == -1) && seterrnum(__LINE__, errno))
-		return NULL;
-	if (!S_ISDIR(sb.st_mode)
+	if (lstat(path, &sb) == 0 && !S_ISDIR(sb.st_mode)
 	&& !((sb.st_mode & S_IFMT) == S_IFLNK && stat(path, &sb) == 0 && S_ISDIR(sb.st_mode)))
 		name = xbasename(path);
 
@@ -625,7 +623,6 @@ static Histpath *inithistpath(Histpath *hp, const char *path)
 				++hp->stat;
 		}
 	}
-	return hp;
 }
 
 static void saveselection(Tabs *tab)
@@ -707,6 +704,14 @@ static void savedirstat(Tabs *tab)
 	saveselection(tab);
 }
 
+static void xchdir(const char *path, int line)
+{
+	if (chdir(path) == -1 && seterrnum(line, errno))
+		cdok = 0;
+	else
+		cdok = 1;
+}
+
 static int newhistpath(const char *path, int force)
 {
 	Histpath *hp = ptab->hp;
@@ -715,8 +720,8 @@ static int newhistpath(const char *path, int force)
 	if (strcmp(hp->path, path) == 0 || (gcfg.ct == TABS_MAX && !force))
 		return GO_NONE;
 
-	if (!inithistpath(hp2, path) || (chdir(hp2->path) == -1 && seterrnum(__LINE__, errno)))
-		return GO_STATBAR;
+	inithistpath(hp2, path);
+	xchdir(hp2->path, __LINE__);
 	if (hp->stat->flag == S_ROOT)
 		hp2->stat->flag = S_SUBROOT;
 
@@ -730,9 +735,10 @@ static int switchhistpath(int n)
 	Histpath *hp = ptab->hp;
 	Histpath *hp2 = ((hp - ghpath) & 1) ? hp - 1 : hp + 1;
 
-	if ((gcfg.ct == TABS_MAX && n == 0) || chdir(hp2->path) == -1)
+	if (gcfg.ct == TABS_MAX && n == 0)
 		return GO_NONE;
 
+	xchdir(hp2->path, __LINE__);
 	savedirstat(ptab);
 	if (n == 2)
 		findname = hp2->stub;
@@ -800,18 +806,18 @@ static int gotoparent(int n __attribute__((unused)))
 	savedirstat(ptab);
 	if (gcfg.ct == TABS_MAX)
 		hp->stat->cur = hp->stat->scrl = 0;
-	do {
-		if (hp->stat->pend > 0) {
-			--hp->stat->pend;
-			hp->stat->cur = hp->stat->scrl = 0;
-		} else if (hp->stat > hp->hs)
-			--hp->stat;
-		hp->stub = strrchr(hp->pa, '/');
-		*hp->stub = '\0';
-		hp->path = (hp->stub == hp->pa) ? root : hp->pa;
-		++hp->stub;
-	} while (chdir(hp->path) == -1 && hp->path != root && hp->stat->flag != S_SUBROOT);
 
+	if (hp->stat->pend > 0) {
+		--hp->stat->pend;
+		hp->stat->cur = hp->stat->scrl = 0;
+	} else if (hp->stat > hp->hs)
+		--hp->stat;
+	hp->stub = strrchr(hp->pa, '/');
+	*hp->stub = '\0';
+	hp->path = (hp->stub == hp->pa) ? root : hp->pa;
+	++hp->stub;
+
+	xchdir(hp->path, __LINE__);
 	findname = hp->stub;
 	return GO_RELOAD;
 }
@@ -991,11 +997,11 @@ static int qfindnext(int n)
 	return GO_REDRAW;
 }
 
-static int inittab(const char *path, int n)
+static void inittab(const char *path, int n)
 {
-	gtab[n].hp = inithistpath(&ghpath[n * 2], path);
-	if (!gtab[n].hp || !inithistpath(&ghpath[n * 2 + 1], path))
-		return FALSE;
+	gtab[n].hp = &ghpath[n * 2];
+	inithistpath(&ghpath[n * 2], path);
+	inithistpath(&ghpath[n * 2 + 1], path);
 	if (n == TABS_MAX)
 		gtab[n].hp->stat->flag = S_ROOT;
 
@@ -1004,7 +1010,6 @@ static int inittab(const char *path, int n)
 	gtab[n].nde = gtab[n].nsel = 0;
 	gtab[n].cfg = gcfg;
 	gtab[n].cfg.enabled = 1;
-	return TRUE;
 }
 
 static int switchtab(int n)
@@ -1013,14 +1018,13 @@ static int switchtab(int n)
 
 	if (n == gcfg.ct)
 		return GO_NONE;
-	if (!gtab[n].cfg.enabled && !inittab(hp->path, n) && !inittab(home ? home : root, n))
-		return GO_STATBAR;
+	if (!gtab[n].cfg.enabled)
+		inittab(hp->path, n);
 
 	savedirstat(ptab);
 	gcfg.lt = gcfg.ct;
 	gcfg.ct = n;
-	if (chdir(gtab[n].hp->path) == -1)
-		seterrnum(__LINE__, errno);
+	xchdir(gtab[n].hp->path, __LINE__);
 	return GO_RELOAD;
 }
 
@@ -1037,12 +1041,11 @@ static int closetab(int n __attribute__((unused)))
 	if (lt == -1) {
 		if (ct == 0)
 			return GO_NONE;
-		if (!inittab(home ? home : root, 0) || (chdir(home ? home : root) == -1 && seterrnum(__LINE__, errno)))
-			return GO_STATBAR;
+		inittab(home ? home : root, 0);
+		xchdir(home ? home : root, __LINE__);
 		gcfg.ct = 0;
 	} else {
-		if (chdir(gtab[lt].hp->path) == -1)
-			seterrnum(__LINE__, errno);
+		xchdir(gtab[lt].hp->path, __LINE__);
 		gcfg.ct = lt;
 	}
 
@@ -1625,9 +1628,8 @@ static int handlepipedata(int fd, int n)
 		return newhistpath(gpbuf, FALSE);
 
 	case '?': // load search result
-		if (!inittab(ptab->hp->path, TABS_MAX))
-			return GO_STATBAR;
 		readpipe(fd, pfindbuf, 100 * 1024 * 1024);
+		inittab(ptab->hp->path, TABS_MAX);
 		switchtab(TABS_MAX);
 		return GO_RELOAD;
 
@@ -1669,7 +1671,7 @@ static int processpipe(void)
 
 static int callextfunc(int c)
 {
-	if ((!cfgpath || !extfunc || !pipepath) && seterrnum(__LINE__, ENOENT))
+	if ((!cfgpath || !extfunc || !pipepath || !cdok) && seterrnum(__LINE__, ENOENT))
 		return GO_STATBAR;
 
 	if (access(cfgpath, F_OK) == -1) {
@@ -2258,7 +2260,7 @@ static void childsighandler(int sig __attribute__((unused)))
 	while (waitpid(-1, NULL, WNOHANG) > 0);
 }
 
-static int initsff(char *arg0, char *argx)
+static int initsff(char *arg0, char *path)
 {
 	// Reset standard input, ignore any pipe/redirected input
 	if (!freopen("/dev/tty", "r", stdin)) {
@@ -2307,12 +2309,11 @@ static int initsff(char *arg0, char *argx)
 			*p = '@';
 	if (gcfg.cols[0] != 'n')
 		memccpy(gcfg.cols + MIN(strlen(gcfg.cols), 4), "n", '\0', 2);
-	if (!abspath(argx, gpbuf) || !inittab(gpbuf, 0) || chdir(ghpath[0].path) == -1) {
-		perror(xitoa(__LINE__));
-		return FALSE;
-	}
+	path = (!abspath(path, gpbuf) && seterrnum(__LINE__, errno)) ? (home ? home : root) : gpbuf;
+	inittab(path, 0);
+	xchdir(ghpath[0].path, __LINE__);
 
-	if (*xbasename(gpbuf) == '.')
+	if (*xbasename(path) == '.')
 		gtab[0].cfg.showhidden = 1;
 	if (getuid() == 0)
 		gcfg.runmode = 2;
