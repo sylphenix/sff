@@ -2260,13 +2260,8 @@ static void childsighandler(int sig __attribute__((unused)))
 	while (waitpid(-1, NULL, WNOHANG) > 0);
 }
 
-static int initsff(char *arg0, char *path)
+static void initsff(char *arg0, char *path)
 {
-	// Reset standard input, ignore any pipe/redirected input
-	if (!freopen("/dev/tty", "r", stdin)) {
-		perror(xitoa(__LINE__));
-		return FALSE;
-	}
 	// Handle certain signals
 	sigaction(SIGHUP, &(struct sigaction){.sa_handler = exitsighandler}, NULL);
 	sigaction(SIGTERM, &(struct sigaction){.sa_handler = exitsighandler}, NULL);
@@ -2317,7 +2312,6 @@ static int initsff(char *arg0, char *path)
 		gtab[0].cfg.showhidden = 1;
 	if (getuid() == 0)
 		gcfg.runmode = 2;
-	return TRUE;
 }
 
 static void cleanup(void)
@@ -2358,9 +2352,7 @@ int main(int argc, char *argv[])
 		}
 	}
 	atexit(cleanup);
-
-	if (!initsff(argv[0], argc == optind ? "" : argv[optind]))
-		return EXIT_FAILURE;
+	initsff(argv[0], argc == optind ? "" : argv[optind]);
 
 	setlocale(LC_ALL, "");
 	if (!inittermbox())
