@@ -155,6 +155,7 @@ typedef struct {
 	uint32_t symbperm   : 1; // Show permissions as symbolic strings
 	uint32_t abbrdate   : 1; // Use ls-style date format
 	uint32_t showpvp    : 1; // Show preview pane
+	uint32_t cdok       : 1; // Change directory succeed
 } Settings;
 
 typedef struct {
@@ -193,7 +194,7 @@ typedef struct {
 /*** Global Variables ***/
 
 static int ndents = 0, cursel = 0, lastsel = -1, curscroll = 0;
-static int markent = -1, errline = 0, errnum = 0, cdok = 0;
+static int markent = -1, errline = 0, errnum = 0;
 static int xlines, xcols, onscr, ncols, pvcols;
 static size_t namebuflen = 0;
 static time_t curtime;
@@ -707,9 +708,9 @@ static void savedirstat(Tabs *tab)
 static void xchdir(const char *path, int line)
 {
 	if (chdir(path) == -1 && seterrnum(line, errno))
-		cdok = 0;
+		gcfg.cdok = 0;
 	else
-		cdok = 1;
+		gcfg.cdok = 1;
 }
 
 static int newhistpath(const char *path, int force)
@@ -1671,7 +1672,7 @@ static int processpipe(void)
 
 static int callextfunc(int c)
 {
-	if ((!cfgpath || !extfunc || !pipepath || !cdok) && seterrnum(__LINE__, ENOENT))
+	if ((!cfgpath || !extfunc || !pipepath || !gcfg.cdok) && seterrnum(__LINE__, ENOENT))
 		return GO_STATBAR;
 
 	if (access(cfgpath, F_OK) == -1) {
