@@ -2201,7 +2201,9 @@ static int qfindinput(int c)
 
 static void browse(void)
 {
-	for (int c, ctl = GO_RELOAD; ctl != GO_QUIT;) {
+	int c, ctl = GO_RELOAD;
+
+	for (;;) {
 		switch (ctl) {
 		case GO_RELOAD:
 			ptab = &gtab[gcfg.ct];
@@ -2244,8 +2246,13 @@ static void browse(void)
 				ctl = setpreview(3, NULL);
 			} else if (c == KEY_RESIZE) {
 				ctl = GO_REDRAW;
-			} else if (c < -31)
+			} else if (c < -31) {
 				ctl = callextfunc(-c);
+			}
+			break;
+
+		case GO_QUIT:
+			return;
 		}
 	}
 }
