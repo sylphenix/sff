@@ -773,13 +773,13 @@ static int enterdir(int n)
 	if (chdir(newpath) == -1 && seterrnum(__LINE__, errno))
 		return GO_STATBAR;
 
+	savedirstat(ptab);
 	if (hp->stub < hp->end && strcmp(ent->name, hp->stub) != 0 && gcfg.ct < TABS_MAX) {
 		if (strcmp(hp->path, hp2->path) != 0 || strcmp(ent->name, hp2->stub) != 0)
 			inithistpath(hp2, hp->path);
 		memcpy(hp2->hs, hp->hs, sizeof(Histstat) * (hp->stat - hp->hs + 1));
 		hp = hp2;
 	}
-	savedirstat(ptab);
 	hp->path = hp->pa;
 	*(hp->stub - 1) = '/';
 	hp->stub = memccpy(hp->stub, ent->name, '\0', NAME_MAX + 1);
