@@ -799,7 +799,7 @@ static int gotoparent(int n __attribute__((unused)))
 {
 	Histpath *hp = ptab->hp;
 
-	if (hp->path == root || hp->stat->flag == S_ROOT)
+	if (*hp->path != '/' || hp->path == root || hp->stat->flag == S_ROOT)
 		return GO_NONE;
 	if (hp->stat->flag == S_SUBROOT)
 		return switchhistpath(2);
