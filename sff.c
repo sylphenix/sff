@@ -1612,20 +1612,22 @@ static int handlepipedata(int fd, int n)
 		return clearselection(0);
 
 	case '*': // refresh
-		if (readpipe(fd, gpbuf, 1) == 1)
+		if (readpipe(fd, gpbuf, PATH_MAX - 1) > 0)
 			clearselection(0);
 		return refreshview(0);
 
 	case '@': // select specified file
-		readpipe(fd, gpbuf, PATH_MAX - 1);
-		memccpy(gnbuf, xbasename(gpbuf), '\0', NAME_MAX);
-		findname = gnbuf;
+		if (readpipe(fd, gpbuf, PATH_MAX - 1) > 0) {
+			memccpy(gnbuf, xbasename(gpbuf), '\0', NAME_MAX);
+			findname = gnbuf;
+		}
 		clearselection(0);
 		savedirstat(ptab);
 		return GO_RELOAD;
 
 	case '>': // enter specified path
-		readpipe(fd, gpbuf, PATH_MAX - 1);
+		if (readpipe(fd, gpbuf, PATH_MAX - 1) == 0 || gpbuf[0] != '/')
+			break;
 		return newhistpath(gpbuf, FALSE);
 
 	case '?': // load search result
