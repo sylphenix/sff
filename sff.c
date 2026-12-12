@@ -121,7 +121,7 @@ typedef struct {
 	char *stub;
 	char *end;
 	Histstat *stat;
-	char pa[PATH_MAX];
+	char pa[PATH_MAX + 2];
 	Histstat hs[HSTAT_MAX];
 } Histpath;
 
@@ -596,17 +596,14 @@ static int movetoedge(int n)
 
 static void inithistpath(Histpath *hp, const char *path)
 {
-	const char *name = NULL;
 	struct stat sb;
 
-	if (lstat(path, &sb) == 0 && !S_ISDIR(sb.st_mode)
-	&& !((sb.st_mode & S_IFMT) == S_IFLNK && stat(path, &sb) == 0 && S_ISDIR(sb.st_mode)))
-		name = xbasename(path);
-
-	if (path[1] == '\0')
+	if (path[0] == '/' && path[1] == '\0')
 		path = "";
-	hp->end = (path == hp->pa) ? hp->pa + strlen(hp->pa) + 1 : memccpy(hp->pa, path, '\0', PATH_MAX - 1);
-	if (name) {
+	hp->end = (path == hp->pa) ? hp->pa + strlen(hp->pa) + 1 : memccpy(hp->pa, path, '\0', PATH_MAX);
+
+	if (hp->pa[0] == '/' && lstat(hp->pa, &sb) == 0 && !S_ISDIR(sb.st_mode)
+	&& !(S_ISLNK(sb.st_mode) && stat(hp->pa, &sb) == 0 && S_ISDIR(sb.st_mode))) {
 		hp->end = strrchr(hp->pa, '/');
 		*hp->end = '\0';
 		findname = ++hp->end;
