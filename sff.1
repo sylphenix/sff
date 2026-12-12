@@ -144,7 +144,7 @@ Press Enter or Esc to exit input mode while keeping the filter active.
 Press '/' to disable the filter.
 .El
 .Pp
-The filter applies only to the current directory and is automatically disabled when you navigate to a different directory.
+The filter applies only to the current directory and is automatically disabled when you leave the directory.
 .Sh QUICK FIND
 Quick find is used to locate a file within the current directory.
 When enabled, it appears above the bottom status bar,
@@ -178,8 +178,9 @@ It requires two inputs:
 Filename pattern: Glob wildcards should be used when appropriate.
 For example, to search for files containing 'lib' in their names,
 enter '*lib*' rather than 'lib'. If you do not want to search by filename, enter '*' to match all files.
-Case-sensitive matching is used when the pattern contains any uppercase letter or a bracket expression; otherwise,
-matching is case-insensitive.
+Case-sensitive matching is used when the pattern contains any uppercase letter
+or a single character enclosed in square brackets;
+otherwise, matching is case-insensitive.
 .It
 Additional search options: More
 .Xr find 1
