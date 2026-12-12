@@ -208,7 +208,7 @@ static pthread_mutex_t pvmutex = PTHREAD_MUTEX_INITIALIZER, pvmutex2 = PTHREAD_M
 static pthread_cond_t pvcond = PTHREAD_COND_INITIALIZER;
 
 alignas(max_align_t) static char gnbuf[NAME_MAX + 1] = {0};
-alignas(max_align_t) static char gpbuf[PATH_MAX * sizeof(wchar_t)] = {0};
+alignas(max_align_t) static char gpbuf[PATH_MAX * 4] = {0};
 alignas(max_align_t) static Tabs gtab[TABS_MAX + 1] = {{0}};
 alignas(max_align_t) static Histpath ghpath[(TABS_MAX + 1) * 2] = {{0}};
 
@@ -1623,7 +1623,7 @@ static int handlepipedata(int fd, int n)
 		return GO_RELOAD;
 
 	case '>': // enter specified path
-		if (readpipe(fd, gpbuf, PATH_MAX - 1) == 0 || gpbuf[0] != '/')
+		if (readpipe(fd, gpbuf + PATH_MAX, PATH_MAX - 1) == 0 || !abspath(gpbuf + PATH_MAX, gpbuf))
 			break;
 		return newhistpath(gpbuf, FALSE);
 
