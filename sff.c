@@ -131,8 +131,9 @@ typedef struct {
 	char *end;
 	size_t nhash;
 	size_t mask;
-	size_t plen;
 	size_t buflen;
+	int plen;
+	int nsel;
 } Selstat;
 
 typedef struct {
@@ -643,7 +644,7 @@ static void saveselection(Tabs *tab)
 
 	if (tab->ss) {
 		for (int i = 0; i < tab->nss; ++i) {
-			if (tab->ss[i].plen == 0) {
+			if (tab->ss[i].nsel == 0) {
 				ss = tab->ss + i;
 				break;
 			}
@@ -689,6 +690,7 @@ static void saveselection(Tabs *tab)
 				idx = (idx + 1) & ss->mask;
 			ss->hash[idx] = hash;
 			ss->end = memccpy(ss->end, pdents[i].name, '\0', pdents[i].nlen);
+			++ss->nsel;
 		}
 	}
 }
@@ -843,7 +845,7 @@ static void clearselstat(Tabs *tab, int idx, int setfree)
 {
 	for (int i = 0; i < tab->nss; ++i) {
 		if (idx == -1 || idx == i) {
-			tab->ss[i].plen = 0;
+			tab->ss[i].nsel = tab->ss[i].plen = 0;
 			if (setfree) {
 				free(tab->ss[i].hash);
 				free(tab->ss[i].buf);
@@ -1870,10 +1872,13 @@ static void restoredirstat(Tabs *tab)
 
 	// Find corresponding selstat, and restore selection
 	markent = -1;
-	for (int i = 0; tab->nsel > 0 && i < tab->nss; ++i) {
-		if (tab->ss[i].plen != 0 && strcmp(tab->ss[i].buf, tab->hp->path) == 0) {
-			ss = &tab->ss[i];
-			break;
+	tab->nsel = 0;
+	for (int i = 0; i < tab->nss; ++i) {
+		if (tab->ss[i].nsel > 0) {
+			if (!ss && strcmp(tab->ss[i].buf, tab->hp->path) == 0)
+				ss = &tab->ss[i];
+			else
+				tab->nsel += tab->ss[i].nsel;
 		}
 	}
 	if (ss) {
@@ -1883,6 +1888,7 @@ static void restoredirstat(Tabs *tab)
 			while (ss->hash[idx] != 0) {
 				if (ss->hash[idx] == hash) {
 					pdents[i].flag |= E_SELECTED;
+					++tab->nsel;
 					break;
 				}
 				idx = (idx + 1) & ss->mask;
