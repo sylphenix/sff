@@ -1755,7 +1755,7 @@ static void loadentries(const char *path)
 	Entry *ent;
 	DIR *dirp = opendir(path);
 
-	ndents = 0;
+	ndents = ptab->nde = 0;
 	curtime = time(NULL);
 	if (!dirp && seterrnum(__LINE__, errno))
 		return;
