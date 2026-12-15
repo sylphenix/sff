@@ -28,7 +28,6 @@
 * `-d` option now displays dates in ls-style format ([#39][39])
 * Path visibility during renaming changed from automatic to manual
 * 'Copy-paste' now always keeps buffer and removes `Alt`+`P` keybinding
-* 'Copy-paste' and 'Cut-paste' now fully support undo/redo
 * Preview plugin: displays in embedded pane instead of external terminal window ([#48][48])
 * Detail columns now auto-hide when name column is too narrow
 * Switched terminal I/O library from curses to termbox
@@ -50,6 +49,7 @@
 * Non-ASCII character display issues in extension functions and plugins
 * Incorrect handling of directory symlinks during path initialization
 * 'Select all' / 'Invert selection' not working properly after re-entering directory
+* Occasional data loss in pipe communication
 
 [40]: https://codeberg.org/sylphenix/sff/issues/40
 
