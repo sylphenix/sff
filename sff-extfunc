@@ -99,14 +99,14 @@ sff_new()
 	while true; do
 		LC_ALL= $EDITOR "$tlist"
 		[ -e "$tlist" ] && sed -e 's|^/*||' -e 's|[ \t]*$||' -e '/^$/d' "$tlist" >"$tbuf1"
-		[ ! -s "$tbuf1" ] && exit 0
+		[ ! -s "$tbuf1" ] && return 0
 
 		sed 's|/.*$||' "$tbuf1" | sort -u >"$tbuf2"
 		_exf=$(tr '\n' '\0' <"$tbuf2" \
 			| xargs -0 sh -c 'for f; do [ -e "$f" -o -L "$f" ] && printf "%s\n" "$f"; done' _)
 		if [ "$_exf" ]; then
 			printf "\n%s\nfile(s) exist\n(b)ack / (c)ancel [b]: " "$_exf"; read -r _x
-			case "$_x" in [cC]) exit 0;; *) continue;; esac
+			case "$_x" in [cC]) return 0;; *) continue;; esac
 		fi
 		break
 	done
@@ -135,7 +135,7 @@ sff_undo_new()
 {
 	_op=$(cat "$lastop")
 	printf "\nUndo %s? (y/n) [n]: " "$_op"; read -r _x
-	case "$_x" in [yY]) :;; *) exit 0;; esac
+	case "$_x" in [yY]) :;; *) return 0;; esac
 	printf "un%s" "$_op" >"$lastop"
 	sffpipe_refresh
 
@@ -231,7 +231,7 @@ sff_rename()
 {
 	sffpipe_get_sel || return 1
 	tr '\n\0' '\035\n' <"$sffpipe" >"$tsel"
-	[ ! -s "$tsel" ] && exit 0
+	[ ! -s "$tsel" ] && return 0
 
 	sed 's|/[^/]*$||' "$tsel" >"$tbuf1"
 	tlist="${tmpdir}/sff-rename-$(id -u)"
@@ -245,18 +245,18 @@ sff_rename()
 		LC_ALL= $EDITOR "$tlist"
 		sed -e 's|.*/||' -e 's|^[ \t]*$||' "$tlist" | paste -d '/' "$tsel" "$tbuf1" - \
 		| sed -e '/^\(.*\)\1$/d' -e '/^/d' -e '/\/$/d' >"$tbuf2"
-		[ ! -s "$tbuf2" ] && exit 0
+		[ ! -s "$tbuf2" ] && return 0
 
 		_dupn=$(cut -d '' -f 2 "$tbuf2" | sort | uniq -d)
 		if [ "$_dupn" ]; then
 			printf "\n%s\nduplicate name(s)\n(b)ack / (c)ancel [b]: " "$_dupn"; read -r _x
-			case "$_x" in [cC]) exit 0;; *) continue;; esac
+			case "$_x" in [cC]) return 0;; *) continue;; esac
 		fi
 		_exf=$(cut -d '' -f 2 "$tbuf2" | tr '\n\035' '\0\n' \
 			| xargs -0 sh -c 'for f; do [ -e "$f" -o -L "$f" ] && printf "%s\n" "$f"; done' _)
 		if [ "$_exf" ]; then
 			printf "\n%s\nfile(s) exist\n(b)ack / (c)ancel [b]: " "$_exf"; read -r _x
-			case "$_x" in [cC]) exit 0;; *) continue;; esac
+			case "$_x" in [cC]) return 0;; *) continue;; esac
 		fi
 		break
 	done
@@ -279,7 +279,7 @@ sff_undo_move()
 {
 	_op=$(cat "$lastop")
 	printf "\nUndo %s? (y/n) [n]: " "$_op"; read -r _x
-	case "$_x" in [yY]) :;; *) exit 0;; esac
+	case "$_x" in [yY]) :;; *) return 0;; esac
 	printf "un%s" "$_op" >"$lastop"
 	sffpipe_sel_file "$(tr '\n\0' '\035\n' <"$exbuf1" | head -n 1 | tr '\035' '\n')"
 
@@ -291,12 +291,12 @@ sff_duplicate()
 {
 	sffpipe_get_sel || return 1
 	tr '\n\0' '\035\n' <"$sffpipe" >"$tsel"
-	[ ! -s "$tsel" ] && exit 0
+	[ ! -s "$tsel" ] && return 0
 
 	printf "\nNumber of copies / (c)ancel [1]: "; read -r _x
 	_x=$(printf "%s" "${_x:-'1'}" | tr -cd '0-9')
 	_x=${_x#"${_x%%[!0]*}"}
-	[ -z "$_x" ] && exit 0
+	[ -z "$_x" ] && return 0
 
 	: >"$exbuf1"; : >"$exbuf2"
 	while IFS= read -r _path; do
@@ -332,14 +332,14 @@ sff_delete()
 {
 	sffpipe_get_sel || return 1
 	tr '\n\0' '\035\n' <"$sffpipe" >"$tsel"
-	[ ! -s "$tsel" ] && exit 0
+	[ ! -s "$tsel" ] && return 0
 
 	_lines=$(wc -l <"$tsel")
 	echo ""
 	head -n 32 "$tsel"
 	[ "$_lines" -gt 32 ] && echo "..."
 	printf "Permanently delete %d file(s)? (y/n) [n]: " "$_lines"; read -r _x
-	case "$_x" in [yY]) :;; *) exit 0;; esac
+	case "$_x" in [yY]) :;; *) return 0;; esac
 	sffpipe_refresh 'c'
 
 	echo "Deleting..."
@@ -379,7 +379,7 @@ sff_exec()
 sff_chmod_chown()
 {
 	printf "\nMode or User:Group (e.g., 644, a+x, u:g): "; read -r _x
-	[ -z "$_x" ] && exit 0
+	[ -z "$_x" ] && return 0
 	printf "Apply recursively? (y/n) [n]: "; read -r _x2
 	case "$_x2" in [yY]) _x2='-R';; *) _x2='';; esac
 
@@ -395,7 +395,7 @@ sff_find()
 {
 	printf "\nSearch pattern (with wildcards *, ?): "; read -r _x
 	case "$_x" in
-	'') exit 0;;
+	'') return 0;;
 	*[[:upper:]]*|*'['?']'*) _opt='-name';;
 	*) _opt='-iname';;
 	esac
@@ -429,7 +429,7 @@ sff_disk_usage()
 
 sff_undo()
 {
-	[ ! -s "$lastop" ] || [ "$(find "$lastop" -mmin +$undottl)" ] && exit 0
+	[ ! -s "$lastop" ] || [ "$(find "$lastop" -mmin +$undottl)" ] && return 0
 	case "$(cat "$lastop")" in
 	'new'|'copy'|'duplicate') sff_undo_new;;
 	'move'|'rename') sff_undo_move;;
@@ -438,7 +438,7 @@ sff_undo()
 
 sff_redo()
 {
-	[ ! -s "$lastop" ] || [ "$(find "$lastop" -mmin +$undottl)" ] && exit 0
+	[ ! -s "$lastop" ] || [ "$(find "$lastop" -mmin +$undottl)" ] && return 0
 	case "$(cat "$lastop")" in
 	'unnew') sff_do_new;;
 	'uncopy') sff_do_paste 'copy' 'w';;
