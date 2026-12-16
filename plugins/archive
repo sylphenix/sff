@@ -89,7 +89,7 @@ extract_archive()
 {
 	sffpipe_get_sel
 	tr '\n\0' '\035\n' <"$sffpipe" >"$tsel"
-	[ ! -s "$tsel" ] && exit 0
+	[ ! -s "$tsel" ] && return 0
 	printf "\n(l)ist contents / (e)xtract / (c)ancel [c]: "; read -r _x
 
 	_selfile=''
@@ -133,7 +133,7 @@ extract_archive()
 
 		[lL]) set -- "$@" "$_path"
 			;;
-		*) exit 0
+		*) return 0
 			;;
 		esac
 	done 3<"$tsel"
@@ -152,13 +152,13 @@ create_archive()
 {
 	sffpipe_get_sel || return 1
 	tr '\n\0' '\035\n' <"$sffpipe" >"$tsel"
-	[ ! -s "$tsel" ] && exit 0
+	[ ! -s "$tsel" ] && return 0
 
 	printf "\nArchive name (include extension): "; read -r _name
-	[ -z "$_name" ] && exit 0
+	[ -z "$_name" ] && return 0
 	if [ -e "$_name" ]; then
 		printf "'%s' exists. Overwrite? (y/n) [n]: " "$_name"; read -r _x
-		case "$_x" in [yY]) :;; *) exit 0;; esac
+		case "$_x" in [yY]) :;; *) return 0;; esac
 	fi
 
 	_pwd=$(printf '%s' "$(pwd)" | tr '\n' '\035' | sed -e 's/[^^]/[&]/g' -e 's/\^/\\^/g')
