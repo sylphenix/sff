@@ -103,7 +103,7 @@ sff_new()
 
 		sed 's|/.*$||' "$tbuf1" | sort -u >"$tbuf2"
 		_exf=$(tr '\n' '\0' <"$tbuf2" \
-			| xargs -0 sh -c 'for f; do [ -e "$f" ] && printf "%s\n" "$f"; done' _)
+			| xargs -0 sh -c 'for f; do [ -e "$f" -o -L "$f" ] && printf "%s\n" "$f"; done' _)
 		if [ "$_exf" ]; then
 			printf "\n%s\nfile(s) exist\n(b)ack / (c)ancel [b]: " "$_exf"; read -r _x
 			case "$_x" in [cC]) exit 0;; *) continue;; esac
@@ -253,7 +253,7 @@ sff_rename()
 			case "$_x" in [cC]) exit 0;; *) continue;; esac
 		fi
 		_exf=$(cut -d '' -f 2 "$tbuf2" | tr '\n\035' '\0\n' \
-			| xargs -0 sh -c 'for f; do [ -e "$f" ] && printf "%s\n" "$f"; done' _)
+			| xargs -0 sh -c 'for f; do [ -e "$f" -o -L "$f" ] && printf "%s\n" "$f"; done' _)
 		if [ "$_exf" ]; then
 			printf "\n%s\nfile(s) exist\n(b)ack / (c)ancel [b]: " "$_exf"; read -r _x
 			case "$_x" in [cC]) exit 0;; *) continue;; esac
