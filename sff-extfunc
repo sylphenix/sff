@@ -180,6 +180,17 @@ sff_paste()
 	[ "$(find "$cmbuf" -mmin +$cbufttl)" ] && { printf "\nBuffer expired\n"; return 1; }
 	sff_pwd_perm || return 1
 
+	_exf=$(sed 's|^.*/||' "$cmbuf" | tr '\n\035' '\0\n' \
+		| xargs -0 sh -c 'for f; do [ -e "$f" -o -L "$f" ] && printf "%s\n" "$f"; done' _)
+	_x='w'
+	if [ "$_exf" ]; then
+		_cks=$(cksum "$cmbuf")
+		printf "\n%s\nfile(s) exist\n" "$_exf"
+		printf "(s)kip all / (i)nteractive / (o)verwrite all / (c)ancel [c]: "; read -r _x
+		case "$_x" in [sSiIoO]) :;; *) return 0;; esac
+		[ "$_cks" != "$(cksum "$cmbuf")" ] && { echo "Aborted: operation expired"; return 1; }
+	fi
+
 	_pwd=$(printf "%s" "$cwd" | tr '\n' '\035' | sed 's/[\|&]/\\&/g')
 	sed "G;s|$|$_pwd/|" "$cmbuf" | tr '\n\035' '\0\n' >"$exbuf1"
 
@@ -188,42 +199,31 @@ sff_paste()
 	'copy') sed "s|^.*/|$_pwd/|" "$cmbuf" | tr '\n\035' '\0\n' >"$exbuf2";;
 	'move') sed "s|^.*/|$_pwd/|" "$cmbuf" | paste -d '\n' - "$cmbuf" | tr '\n\035' '\0\n' >"$exbuf2";;
 	esac
-	sff_do_paste "$_op"
+	sff_do_paste "$_op" "$_x"
 }
 
 sff_do_paste()
 {
-	_cks=$(cksum "$exbuf1")
-	_exf=$({ [ "$1" = 'move' ] && tr '\n\0' '\035\n' <"$exbuf2" | sed 'n;d' | tr '\n\035' '\0\n' || cat "$exbuf2"; } \
-		| xargs -0 sh -c 'for f; do [ -e "$f" ] && printf "%s\n" "$f"; done' _)
-	_x='o'
-	if [ "$_exf" ]; then
-		printf "\n%s\nfile(s) exist\n" "$_exf"
-		printf "(s)kip all / (i)nteractive / (o)verwrite all / (c)ancel [c]: "; read -r _x
-		case "$_x" in [sSiIoO]) :;; *) exit 0;; esac
-	fi
-	[ "$_cks" != "$(cksum "$exbuf1")" ] && set -- 'null'
-	printf "$1" >"$lastop"
+	printf "%s" "$1" >"$lastop"
+	[ "$2" != 'w' ] && touch -mt 202310011200 "$lastop"
 	sffpipe_sel_file "$(tr '\n\0' '\035\n' <"$exbuf2" | head -n 1 | tr '\035' '\n')"
 
 	case "$1" in
 	'copy') printf "\nCopying...\n"
-		case "$_x" in
-		[oO]) LC_ALL= xargs -0 -n 2 cp -afv <"$exbuf1";;
+		case "$2" in
+		[oOw]) LC_ALL= xargs -0 -n 2 cp -afv <"$exbuf1";;
 		[sS]) LC_ALL= xargs -0 -n 2 cp -anv <"$exbuf1";;
 		[iI]) LC_ALL= xargs -0 -n 2 -o cp -aiv <"$exbuf1";;
 		esac
 		;;
 	'move') printf "\nMoving...\n"
 		touch -mt 202310011200 "$cmbuf"
-		case "$_x" in
-		[oO]) LC_ALL= xargs -0 -n 2 mv -fv <"$exbuf1";;
+		case "$2" in
+		[oOw]) LC_ALL= xargs -0 -n 2 mv -fv <"$exbuf1";;
 		[sS]) LC_ALL= xargs -0 -n 2 mv -nv <"$exbuf1";;
 		[iI]) LC_ALL= xargs -0 -n 2 -o mv -iv <"$exbuf1";;
 		esac
 		;;
-	'null') echo "Aborted: operation expired"
-		false;;
 	esac
 }
 
@@ -441,8 +441,8 @@ sff_redo()
 	[ ! -s "$lastop" ] || [ "$(find "$lastop" -mmin +$undottl)" ] && exit 0
 	case "$(cat "$lastop")" in
 	'unnew') sff_do_new;;
-	'uncopy') sff_do_paste 'copy';;
-	'unmove') sff_do_paste 'move';;
+	'uncopy') sff_do_paste 'copy' 'w';;
+	'unmove') sff_do_paste 'move' 'w';;
 	'unrename') sff_do_rename;;
 	'unduplicate') sff_do_duplicate;;
 	esac
