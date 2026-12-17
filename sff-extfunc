@@ -93,8 +93,7 @@ sff_pwd_perm()
 sff_new()
 {
 	sff_pwd_perm || return 1
-	tlist="${tmpdir}/sff-create-files-$(id -u)"
-	: >"$tlist"
+	tlist=$(mktemp "${tmpdir}/sff-create-files-XXXXXX") || return 1
 
 	while true; do
 		LC_ALL= $EDITOR "$tlist"
@@ -234,7 +233,7 @@ sff_rename()
 	[ ! -s "$tsel" ] && return 0
 
 	sed 's|/[^/]*$||' "$tsel" >"$tbuf1"
-	tlist="${tmpdir}/sff-rename-$(id -u)"
+	tlist=$(mktemp "${tmpdir}/sff-rename-XXXXXX") || return 1
 	if [ "$1" = 'p' ]; then
 		cat "$tsel" >"$tlist"
 	else
