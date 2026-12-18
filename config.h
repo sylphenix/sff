@@ -10,7 +10,7 @@
 
 static Settings gcfg = {
 	.cols = "tOPsn",  // Columns: 't'ime, 'o'wner, 'p'erm, 's'ize, 'n'ame, Uppercase for placeholders
-	.showhidden = 1,  // Show hidden files
+	.showhidden = 0,  // Show hidden files
 	.dirontop   = 1,  // Sort directories on the top
 	.sortby     = 0,  // (0: name, 1: size, 2: time, 3: extension)
 	.natural    = 1,  // Natural numeric sorting
