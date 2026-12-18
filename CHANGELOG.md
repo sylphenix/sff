@@ -1,7 +1,7 @@
 # Changelog
 
 
-## Unreleased
+## 1.4 <small>(2026-12-18)</small>
 
 ### Added
 
