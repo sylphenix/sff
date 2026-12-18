@@ -51,7 +51,7 @@
 #define TB_IMPL
 #include "termbox2.h"
 
-#define VERSION       "1.3"
+#define VERSION       "1.4"
 #define EXTFNNAME     "sff-extfunc"
 #define EXTFNPREFIX   "/usr/local/lib/sff"
 #define EXTFNPREFIX2  "/usr/lib/sff"
